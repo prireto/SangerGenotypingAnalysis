@@ -19,13 +19,39 @@ subject_file="$script_dir/seqs/${gene}_gDNA.fasta"
 coords_file="$script_dir/gDNA_coords.tsv"
 locus_file="$script_dir/geno_loci.tsv"
 
+# Check required input and reference files
+for file in "$query_file" "$subject_file" "$coords_file" "$locus_file"; do
+    if [ ! -f "$file" ]; then
+        echo "Error: Required file not found: $file" >&2
+        exit 1
+    fi
+done
+
+# Check dependencies
+if ! command -v blastn >/dev/null 2>&1; then
+    echo "Error: BLAST+ (blastn) is not installed or not in PATH." >&2
+    exit 1
+fi
+
+if ! command -v gawk >/dev/null 2>&1; then
+    echo "Error: GNU awk (gawk) is not installed or not in PATH." >&2
+    exit 1
+fi
+
 
 #tmp storage file
-temp_out="./temp_out"
+temp_out=$(mktemp)
+trap 'rm -f "$temp_out"' EXIT
 
 
 # Run blastn with custom output format and save result in $temp_out
-blastn -query "$query_file" -subject "$subject_file" -out "$temp_out" -outfmt "6 qseqid sseqid qstart qend sstart send qseq sseq"
+if ! blastn -query "$query_file" \
+    -subject "$subject_file" \
+    -out "$temp_out" \
+    -outfmt "6 qseqid sseqid qstart qend sstart send qseq sseq"; then
+    echo "Error: BLAST failed for gene $gene." >&2
+    exit 1
+fi
 
 #echo "Alignment results saved to: $output_file"
 
@@ -34,7 +60,7 @@ blastn -query "$query_file" -subject "$subject_file" -out "$temp_out" -outfmt "6
 #echo -e "QueryID\tSubjectID\tLocationGene\tChr\tLocationChr\tChange\tMutgDNA\tSeqStart\tSeqEnd\tSeqStartChr\tSeqEndChr\tSeqType\tMutPercentage" > "$output_file"
 
 # uses result of blast seq file vs gDNA file to get point mutations and codon changes (temp_out) 
-awk -F '\t' -v coords_file="$coords_file" -v gene="$gene" -v locus_file="$locus_file" '
+gawk -F '\t' -v coords_file="$coords_file" -v gene="$gene" -v locus_file="$locus_file" '
 
     BEGIN {
         delete coord_mapping;
@@ -59,7 +85,8 @@ awk -F '\t' -v coords_file="$coords_file" -v gene="$gene" -v locus_file="$locus_
         if ($1 != "" && $3 != "" && $1 == gene){
             # Create an array of ranges for the current gene
             split($3, ranges, ",");
-            for (i = 1; i <= length(ranges); i++) {
+            n = split($3, ranges, ",");
+            for (i = 1; i <= n; i++) {
                 split(ranges[i], range, "-");
                 start = range[1];
                 end = range[2]+0; # +0 ensures end is numeric
@@ -171,8 +198,4 @@ awk -F '\t' -v coords_file="$coords_file" -v gene="$gene" -v locus_file="$locus_
     }
     # print one line per analysed sample, add more for each detected mut
     #print query_id "\t" subject_id "\t" "" "\t" "" "\t" "" "\t" "" "\t" "" "\t" "" "\t" "" "\t" "seqstart_chr" "\t" "seqend_chr" "\t" "";
-}' "$coords_file" "$locus_file" "$temp_out" #>> "$output_file"
-
-rm temp_out
-
-#output_file="$temp_out"
+}' "$coords_file" "$locus_file" "$temp_out" >> "$output_file"
