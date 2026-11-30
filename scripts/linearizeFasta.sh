@@ -23,6 +23,6 @@ fi
 output_file="${input_file%.*}_lin.fasta"
 
 
-awk '/^>/ {printf("\n%s\n",$0);next; } { printf("%s",$0);} END {printf("\n");}' $1 > $output_file
+awk '/^>/ {printf("\n%s\n",$0);next; } { printf("%s",$0);} END {printf("\n");}' "$input_file" > "$output_file"
 
 echo "Linearization complete. Output saved to $output_file"
