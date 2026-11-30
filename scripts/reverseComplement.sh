@@ -18,8 +18,6 @@ fi
 # Output file
 output_file="${input_file%.*}_sense.fasta"
 
-#cat "$input_file" | while read L; do  echo $L; read L; echo "$L" | rev | tr "ATGC" "TACG" ; done > "$output_file"
-
 reverse_next=false
 
 #rev and complement all non-header lines below a header containing _RXX_
@@ -28,7 +26,7 @@ while read -r L; do
         echo "$L""_sense"
         reverse_next=true
     elif [[ "$reverse_next" == true ]]; then
-        echo "$L" | rev | tr "ATGC" "TACG"
+        echo "$L" | rev | tr 'ATGCRYSWKMBDHVNatgcryswkmbdhvn' 'TACGYRSWMKVHDBNtacgyrswmkvhdbn'
         reverse_next=false
     else
         echo "$L"
