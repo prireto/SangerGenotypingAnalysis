@@ -13,8 +13,12 @@ query_file=$1
 gene=$2
 output_file=$3
 
-# pick right ref
-subject_file="/home/vera/gueseer/Projects/cancerna/genotyping/seqs/"$gene"_cds.fasta"
+# set paths
+# set paths
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+subject_file="$script_dir/seqs/${gene}_gDNA.fasta"
+coords_file="$script_dir/CDS_coords.tsv"
+codon_file="$script_dir/codons.tsv"
 
 #tmp storage file
 temp_out="./temp_out"
@@ -31,13 +35,6 @@ blastn -query "$query_file" -subject "$subject_file" -out "$temp_out" -outfmt "6
 # grep gene name from input file
 # grep cds_seq ($5) from cds_coords file adn save as cds_seq
 # 
-
-
-# codon file
-codon_file="/home/vera/gueseer/Src/geno/codons.tsv"
-
-# coords_file
-coords_file="/home/vera/gueseer/Projects/cancerna/genotyping/analysis/CDS_coords.tsv"
 
 # Print header
 # echo -e "QueryID\tSubjectID\tLocation\tChange\tMutcDNA\tCodonChange\tAAChange\tSeqType\tSeqStart\SeqEnd\tSynonymous\tMutPercentage" > "$output_file"
