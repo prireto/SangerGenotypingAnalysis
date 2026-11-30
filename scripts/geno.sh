@@ -17,14 +17,19 @@ DATE=$(date +%Y-%m-%d)
 query_file=$1
 output_file=$2
 
-output_file_cds="/home/vera/gueseer/Projects/cancerna/genotyping/analysis/"$DATE"-"$output_file"_CDS.tsv"
-output_file_gDNA="/home/vera/gueseer/Projects/cancerna/genotyping/analysis/"$DATE"-"$output_file"_gDNA.tsv"
+# set paths
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+output_file_cds="$script_dir/analysis/"$DATE"-"$output_file"_CDS.tsv"
+output_file_gDNA="$script_dir/analysis/"$DATE"-"$output_file"_gDNA.tsv"
+
+mkdir -p "$script_dir/analysis"
 
 
 #rev compl. RXX seqs
-/home/vera/gueseer/Pipelines/veralab_genotyping/reverseComplement.sh "$query_file"
+$script_dir/reverseComplement.sh "$query_file"
 
-sense_file="${query_file%%.*}""_sense.fasta"
+sense_file="${query_file%.*}""_sense.fasta"
 
 
 # define genes for geno:
@@ -39,10 +44,10 @@ echo -e "QueryID\tSubjectID\tLocationGene\tChr\tLocationChr\tChange\tMutgDNA\tSe
 for gene in "${GENES[@]}"
 do
     #run cds analysis for all genes
-    /home/vera/gueseer/Pipelines/veralab_genotyping/blastnCDS.sh "$sense_file" "$gene" "bla" >> "$output_file_cds"
+    $script_dir/blastnCDS.sh "$sense_file" "$gene" "bla" >> "$output_file_cds"
 
     #run gDNA analysis for all
-    /home/vera/gueseer/Pipelines/veralab_genotyping/blastngDNA.sh "$sense_file" "$gene" "bla" >> "$output_file_gDNA"
+    $script_dir/blastngDNA.sh "$sense_file" "$gene" "bla" >> "$output_file_gDNA"
 done
 
 echo "Blast genotyping complete. Output saved to $output_file_cds and $output_file_gDNA"
