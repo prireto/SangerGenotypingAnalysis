@@ -13,8 +13,11 @@ query_file=$1
 gene=$2
 output_file=$3
 
-# pick right ref
-subject_file="/home/vera/gueseer/Projects/cancerna/genotyping/seqs/"$gene"_gDNA.fasta"
+# set paths
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+subject_file="$script_dir/seqs/${gene}_gDNA.fasta"
+coords_file="$script_dir/gDNA_coords.tsv"
+locus_file="$script_dir/geno_loci.tsv"
 
 
 #tmp storage file
@@ -25,14 +28,6 @@ temp_out="./temp_out"
 blastn -query "$query_file" -subject "$subject_file" -out "$temp_out" -outfmt "6 qseqid sseqid qstart qend sstart send qseq sseq"
 
 #echo "Alignment results saved to: $output_file"
-
-
-
-# coords file
-coords_file="/home/vera/gueseer/Projects/cancerna/genotyping/analysis/gDNA_coords.tsv"
-
-#locus file
-locus_file="/home/vera/gueseer/Src/geno/geno_loci.tsv"
 
 
 # Print header (print this in geno.sh now)
@@ -93,7 +88,7 @@ awk -F '\t' -v coords_file="$coords_file" -v gene="$gene" -v locus_file="$locus_
     }
 
     # only do this for file3
-    NR=file1_counter+file2_counter+FNR {
+    NR==file1_counter+file2_counter+FNR {
     query_id = $1;
     subject_id = $2;
     sstart = $5;
