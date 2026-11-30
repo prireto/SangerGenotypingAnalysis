@@ -14,21 +14,43 @@ gene=$2
 output_file=$3
 
 # set paths
-# set paths
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 subject_file="$script_dir/seqs/${gene}_gDNA.fasta"
 coords_file="$script_dir/CDS_coords.tsv"
 codon_file="$script_dir/codons.tsv"
 
+# Check required input and reference files
+for file in "$query_file" "$subject_file" "$coords_file" "$codon_file"; do
+    if [ ! -f "$file" ]; then
+        echo "Error: Required file not found: $file" >&2
+        exit 1
+    fi
+done
+
+# Check dependencies
+if ! command -v blastn >/dev/null 2>&1; then
+    echo "Error: BLAST+ (blastn) is not installed or not in PATH." >&2
+    exit 1
+fi
+
+if ! command -v gawk >/dev/null 2>&1; then
+    echo "Error: GNU awk (gawk) is not installed or not in PATH." >&2
+    exit 1
+fi
+
 #tmp storage file
-temp_out="./temp_out"
+temp_out=$(mktemp)
+trap 'rm -f "$temp_out"' EXIT
 
 
 # Run blastn with custom output format and save in $temp_out
-# different approach, needs second line for blastn2
-# blastn -query "$query_file" -subject "$subject_file" -out "$output_file" -outfmt "6 qseqid sseqid qstart qend sstart send mismatches gaps"
-blastn -query "$query_file" -subject "$subject_file" -out "$temp_out" -outfmt "6 qseqid sseqid qstart qend sstart send qseq sseq"
-
+if ! blastn -query "$query_file" \
+    -subject "$subject_file" \
+    -out "$temp_out" \
+    -outfmt "6 qseqid sseqid qstart qend sstart send qseq sseq"; then
+    echo "Error: BLAST failed for gene $gene." >&2
+    exit 1
+fi
 #echo "Alignment results saved to: $output_file"
 
 
@@ -40,7 +62,7 @@ blastn -query "$query_file" -subject "$subject_file" -out "$temp_out" -outfmt "6
 # echo -e "QueryID\tSubjectID\tLocation\tChange\tMutcDNA\tCodonChange\tAAChange\tSeqType\tSeqStart\SeqEnd\tSynonymous\tMutPercentage" > "$output_file"
 
 # blast seq file vs gDNA/cds file to get point mutations and codon changes.
-awk -F '\t' -v coords_file="$coords_file" -v gene="$gene" '
+gawk -F '\t' -v coords_file="$coords_file" -v gene="$gene" '
     # map 1st col to 3rd col of codon table
     BEGIN {
         delete codon_mapping;
@@ -67,7 +89,8 @@ awk -F '\t' -v coords_file="$coords_file" -v gene="$gene" '
         if ($1 != "" && $5 != "" && $1 == gene){
             # Create an array of ranges for the current gene
             split($5, ranges, ",");
-            for (i = 1; i <= length(ranges); i++) {
+            n = split($5, ranges, ",");
+            for (i = 1; i <= n; i++) {
                 split(ranges[i], range, "-");
                 start = range[1];
                 end = range[2]+0; # +0 ensures end is numeric
@@ -156,13 +179,4 @@ awk -F '\t' -v coords_file="$coords_file" -v gene="$gene" '
             }   
         }
     }
-}' "$codon_file" "$coords_file" "$temp_out" #>> "$output_file"
-
-# load result file and rm all intron lines for CDS bc these are not actually intronic muts, but just alignment errors on the seq borders
-
-rm temp_out
-
-#output_file="$temp_out"
-
-
-# awk cmd used to start "-F '\t' -v codon_file="$codon_file" " - I don'tthink tahts needed bc this var is never referred to in the script
+}' "$codon_file" "$coords_file" "$temp_out" >> "$output_file"
